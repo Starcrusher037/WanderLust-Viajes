@@ -66,9 +66,10 @@ export function DestinationsProvider({ children }) {
       setHasLoadedDestinations(true);
       return data;
     } catch (err) {
-      if (err.name !== 'AbortError') {
-        setError(err.message || 'No fue posible cargar los destinos.');
+      if (err.name === 'AbortError') {
+        return;
       }
+      setError(err.message || 'No fue posible cargar los destinos.');
       throw err;
     } finally {
       setIsLoading(false);

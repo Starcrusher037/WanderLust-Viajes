@@ -27,14 +27,21 @@ function createCombinedSignal(externalSignal, timeoutMs = DEFAULT_TIMEOUT_MS) {
     controller.abort(new DOMException('Tiempo de espera agotado. El servidor tardó demasiado en responder.', 'TimeoutError'));
   }, timeoutMs);
 
+  const abortWithReason = (reason) => {
+    clearTimeout(timeoutId);
+    if (reason instanceof Error && (reason.name === 'AbortError' || reason.name === 'TimeoutError')) {
+      controller.abort(reason);
+    } else {
+      controller.abort(new DOMException(typeof reason === 'string' ? reason : 'Petición cancelada', 'AbortError'));
+    }
+  };
+
   if (externalSignal) {
     if (externalSignal.aborted) {
-      clearTimeout(timeoutId);
-      controller.abort(externalSignal.reason);
+      abortWithReason(externalSignal.reason);
     } else {
       externalSignal.addEventListener('abort', () => {
-        clearTimeout(timeoutId);
-        controller.abort(externalSignal.reason);
+        abortWithReason(externalSignal.reason);
       }, { once: true });
     }
   }
@@ -45,13 +52,13 @@ function createCombinedSignal(externalSignal, timeoutMs = DEFAULT_TIMEOUT_MS) {
 /**
  * Traduce fallos de red y rechazos a mensajes comprensibles para el usuario.
  */
-function formatFetchError(error) {
-  if (error.name === 'AbortError') {
-    // Si fue cancelada voluntariamente por cambio de ruta o filtro
-    return error;
-  }
-  if (error.name === 'TimeoutError' || error.message?.includes('Tiempo de espera agotado')) {
+function formatFetchError(error, signal = null) {
+  if (error?.name === 'TimeoutError' || error?.message?.includes('Tiempo de espera agotado')) {
     return new ApiError('Tiempo de espera agotado al conectar con el servicio. Por favor, reintenta.', 408);
+  }
+  if (error?.name === 'AbortError' || signal?.aborted) {
+    // Si fue cancelada voluntariamente por cambio de ruta o filtro
+    return error instanceof Error ? error : new DOMException(String(error || 'Petición cancelada'), 'AbortError');
   }
   if (error instanceof ApiError) {
     return error;
@@ -96,7 +103,7 @@ export async function getDestinations({ search = '', country = '', category = ''
 
     return await res.json();
   } catch (err) {
-    throw formatFetchError(err);
+    throw formatFetchError(err, combinedSignal);
   } finally {
     cleanup();
   }
@@ -121,7 +128,7 @@ export async function getFeaturedDestinations({ signal = null } = {}) {
 
     return await res.json();
   } catch (err) {
-    throw formatFetchError(err);
+    throw formatFetchError(err, combinedSignal);
   } finally {
     cleanup();
   }
@@ -150,7 +157,7 @@ export async function getDestinationById(id, { signal = null } = {}) {
 
     return await res.json();
   } catch (err) {
-    throw formatFetchError(err);
+    throw formatFetchError(err, combinedSignal);
   } finally {
     cleanup();
   }
@@ -228,7 +235,7 @@ export async function getDestinationPlan(destinationId, { signal = null } = {}) 
 
     return result.data?.destinationPlan || null;
   } catch (err) {
-    throw formatFetchError(err);
+    throw formatFetchError(err, combinedSignal);
   } finally {
     cleanup();
   }

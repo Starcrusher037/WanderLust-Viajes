@@ -18,7 +18,7 @@ export default function Planner() {
   const abortControllerRef = useRef(null);
 
   useEffect(() => {
-    loadDestinations();
+    loadDestinations().catch(() => {});
   }, [loadDestinations]);
 
   // Sincronizar destino activo
@@ -39,7 +39,7 @@ export default function Planner() {
 
     try {
       const data = await getDestinationPlan(destId, { signal: controller.signal });
-      if (data) {
+      if (data && abortControllerRef.current === controller) {
         setFlights(data.flights || []);
         setHotels(data.hotels || []);
       }
@@ -48,7 +48,9 @@ export default function Planner() {
         setError(err);
       }
     } finally {
-      setLoading(false);
+      if (abortControllerRef.current === controller) {
+        setLoading(false);
+      }
     }
   }, []);
 

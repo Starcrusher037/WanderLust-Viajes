@@ -41,14 +41,19 @@ export default function Destinations() {
         simulateError,
         signal: controller.signal
       });
-      setDestinations(data);
+      if (abortControllerRef.current === controller) {
+        setDestinations(data);
+        setError(null);
+      }
     } catch (err) {
       if (err.name !== 'AbortError') {
         setError(err);
       }
     } finally {
-      setLoading(false);
-      setIsRetrying(false);
+      if (abortControllerRef.current === controller) {
+        setLoading(false);
+        setIsRetrying(false);
+      }
     }
   }, [searchTerm, selectedCountry, selectedCategory]);
 

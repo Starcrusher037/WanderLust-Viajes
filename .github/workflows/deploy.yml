@@ -32,7 +32,7 @@ jobs:
           cache: 'npm'
 
       - name: Instalar dependencias
-        run: npm ci
+        run: npm ci --ignore-scripts
 
       - name: Configurar GitHub Pages
         uses: actions/configure-pages@v5
